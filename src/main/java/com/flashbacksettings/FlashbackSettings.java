@@ -111,6 +111,9 @@ public class FlashbackSettings implements ModInitializer {
         public boolean discardShortReplays = false;
         public int minReplaySeconds = 10;
 
+        public boolean autoSplitRecordings = false;
+        public int splitIntervalMinutes = 60;
+
         public boolean limitStorageSize = false;
         public int maxStorageGb = 20;
         public boolean deleteOldReplays = false;
@@ -129,6 +132,7 @@ public class FlashbackSettings implements ModInitializer {
 
         public void clamp() {
             this.minReplaySeconds = Math.max(1, Math.min(3600, this.minReplaySeconds));
+            this.splitIntervalMinutes = Math.max(1, Math.min(1440, this.splitIntervalMinutes));
             this.maxStorageGb = Math.max(1, Math.min(100000, this.maxStorageGb));
             this.maxReplayAgeDays = Math.max(1, Math.min(36500, this.maxReplayAgeDays));
         }

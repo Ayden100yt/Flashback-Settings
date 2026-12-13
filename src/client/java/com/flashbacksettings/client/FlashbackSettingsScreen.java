@@ -52,6 +52,7 @@ public class FlashbackSettingsScreen extends Screen {
     private static final int[] SECONDS = {3, 5, 10, 15, 20, 30, 45, 60, 90, 120, 180, 300};
     private static final int[] GIGABYTES = {1, 2, 5, 10, 15, 20, 25, 30, 40, 50, 75, 100, 150, 200, 300, 500, 1000};
     private static final int[] DAYS = {1, 2, 3, 5, 7, 14, 21, 30, 45, 60, 90, 120, 180, 365};
+    private static final int[] MINUTES = {5, 10, 15, 20, 30, 45, 60, 90, 120, 180, 240, 360};
 
     private enum Tab {
         FOLDER("Folder", "Where your replays are saved"),
@@ -87,6 +88,8 @@ public class FlashbackSettingsScreen extends Screen {
 
     private boolean discardShort;
     private int minSeconds;
+    private boolean autoSplit;
+    private int splitMinutes;
     private boolean limitSize;
     private int maxGb;
     private boolean limitAge;
@@ -114,6 +117,7 @@ public class FlashbackSettingsScreen extends Screen {
     private Button doneButton;
     private Button cleanButton;
     private OptionSlider minSecondsSlider;
+    private OptionSlider splitSlider;
     private OptionSlider maxGbSlider;
     private OptionSlider maxDaysSlider;
 
@@ -148,6 +152,8 @@ public class FlashbackSettingsScreen extends Screen {
         this.autoSingleplayer = config.autoRecordSingleplayer;
         this.discardShort = config.discardShortReplays;
         this.minSeconds = config.minReplaySeconds;
+        this.autoSplit = config.autoSplitRecordings;
+        this.splitMinutes = config.splitIntervalMinutes;
         this.limitSize = config.limitStorageSize;
         this.maxGb = config.maxStorageGb;
         this.limitAge = config.deleteOldReplays;
@@ -167,6 +173,7 @@ public class FlashbackSettingsScreen extends Screen {
         this.versionButton = null;
         this.cleanButton = null;
         this.minSecondsSlider = null;
+        this.splitSlider = null;
         this.maxGbSlider = null;
         this.maxDaysSlider = null;
         this.tabManager = null;
@@ -354,16 +361,26 @@ public class FlashbackSettingsScreen extends Screen {
             "Choose which servers start recording automatically when you join, and whether singleplayer does."));
 
         int sy = y + 64;
-        this.addRenderableWidget(this.toggle("Discard short replays", () -> this.discardShort, () -> {
+        int half = (this.cw - 4) / 2;
+        this.addRenderableWidget(this.toggle("Discard short", () -> this.discardShort, () -> {
                 this.discardShort = !this.discardShort;
                 this.updateActive();
-            }, this.cx, sy, this.cw,
+            }, this.cx, sy, half,
             "Automatically delete replays that are shorter than the minimum length, right after they're saved."));
-
-        this.minSecondsSlider = this.addRenderableWidget(this.slider(this.cx, sy + 24, this.cw, SECONDS, this.minSeconds,
-            value -> "Minimum length: " + ReplayStorage.formatSeconds(value),
+        this.minSecondsSlider = this.addRenderableWidget(this.slider(this.cx + this.cw - half, sy, half, SECONDS, this.minSeconds,
+            value -> "Min length: " + ReplayStorage.formatSeconds(value),
             value -> this.minSeconds = value,
             "Replays shorter than this are thrown away."));
+
+        this.addRenderableWidget(this.toggle("Split long", () -> this.autoSplit, () -> {
+                this.autoSplit = !this.autoSplit;
+                this.updateActive();
+            }, this.cx, sy + 24, half,
+            "Save the recording and start a new one every time it reaches the set length, like OBS auto-split."));
+        this.splitSlider = this.addRenderableWidget(this.slider(this.cx + this.cw - half, sy + 24, half, MINUTES, this.splitMinutes,
+            value -> "Every " + RecordingSplitter.formatMinutes(value),
+            value -> this.splitMinutes = value,
+            "How long each part of a split recording is."));
     }
 
     private void initStorage() {
@@ -485,6 +502,9 @@ public class FlashbackSettingsScreen extends Screen {
         }
         if (this.minSecondsSlider != null) {
             this.minSecondsSlider.active = this.discardShort;
+        }
+        if (this.splitSlider != null) {
+            this.splitSlider.active = this.autoSplit;
         }
         if (this.maxGbSlider != null) {
             this.maxGbSlider.active = this.limitSize;
@@ -681,6 +701,8 @@ public class FlashbackSettingsScreen extends Screen {
             || this.autoSingleplayer != c.autoRecordSingleplayer
             || this.discardShort != c.discardShortReplays
             || this.minSeconds != c.minReplaySeconds
+            || this.autoSplit != c.autoSplitRecordings
+            || this.splitMinutes != c.splitIntervalMinutes
             || this.limitSize != c.limitStorageSize
             || this.maxGb != c.maxStorageGb
             || this.limitAge != c.deleteOldReplays
@@ -706,6 +728,8 @@ public class FlashbackSettingsScreen extends Screen {
             config.autoRecordSingleplayer = this.autoSingleplayer;
             config.discardShortReplays = this.discardShort;
             config.minReplaySeconds = this.minSeconds;
+            config.autoSplitRecordings = this.autoSplit;
+            config.splitIntervalMinutes = this.splitMinutes;
             config.limitStorageSize = this.limitSize;
             config.maxStorageGb = this.maxGb;
             config.deleteOldReplays = this.limitAge;
@@ -945,11 +969,16 @@ public class FlashbackSettingsScreen extends Screen {
         this.text(gfx, this.fitRight(status, this.cw - 4), this.cx + 2, y + 35, color);
 
         this.divider(gfx, y + 47);
-        this.heading(gfx, "Short recordings", this.cx, y + 53);
+        this.heading(gfx, "Recording length", this.cx, y + 53);
 
-        String hint = this.discardShort
-            ? "Replays under " + ReplayStorage.formatSeconds(this.minSeconds) + " are deleted as soon as they're saved, so quick rejoins and accidental recordings don't pile up."
-            : "Turn this on to throw away tiny accidental recordings automatically.";
+        String hint;
+        if (this.autoSplit) {
+            hint = "Recordings are saved as a new replay every " + RecordingSplitter.formatMinutes(this.splitMinutes) + ", so long sessions stay easy to render.";
+        } else if (this.discardShort) {
+            hint = "Replays under " + ReplayStorage.formatSeconds(this.minSeconds) + " are deleted as soon as they're saved, so quick rejoins and accidental recordings don't pile up.";
+        } else {
+            hint = "Throw away tiny accidental recordings, or split long ones into smaller replays.";
+        }
         gfx.textWithWordWrap(this.font, this.styled(hint), this.cx + 2, y + 114, this.cw - 4, this.muted());
     }
 

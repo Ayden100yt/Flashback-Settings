@@ -18,6 +18,7 @@ A client-side Fabric add-on for [Flashback](https://modrinth.com/mod/flashback) 
 - **Open Folder button** – open the current replay folder straight from Flashback's replay list
 - **Auto-record** – start recording automatically on chosen servers or in singleplayer
 - **Discard short replays** – throw away recordings shorter than a set length
+- **Split long recordings** – save a new replay every set amount of time (like OBS auto-split), so long sessions stay easy to render
 - **Storage limit** – cap the replay folder size in GB
 - **Delete old replays** – remove replays older than a set number of days, with optional notifications
 - **Tidier title screen** – moves Flashback's replay button into the bottom button bar
@@ -54,6 +55,8 @@ Settings are saved to `config/flashbacksettings.json`. You can change everything
 | `dynamicSubfolders` | `false` | Sort replays into subfolders |
 | `subfolderByDate` / `subfolderByServer` / `subfolderByVersion` | `true` | Which subfolder levels to use |
 | `minReplaySeconds` | `10` | Minimum length when discarding short replays (1–3600) |
+| `autoSplitRecordings` | `false` | Split long recordings into separate replays |
+| `splitIntervalMinutes` | `60` | Length of each part when splitting (1–1440) |
 | `maxStorageGb` | `20` | Storage limit in GB |
 | `maxReplayAgeDays` | `30` | Max replay age when deleting old replays |
 | `menuStyle` | `"vanilla"` | `"vanilla"` or `"fancy"` |

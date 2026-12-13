@@ -6,6 +6,7 @@
 		"FlashbackAutoStartMixin",
 		"FlashbackReplayFolderMixin",
 		"FlashbackReplayMenuMixin",
+		"RecorderAccessor",
 		"ReplaySelectionListMixin",
 		"SelectReplayScreenMixin",
 		"TitleScreenButtonBarMixin"
